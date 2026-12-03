@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LCEL — How LangChain Chains Work</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F7F7FC;
+  --ink:#14141F;
+  --muted:#6B7280;
+  --purple:#7C3AED;
+  --purple-soft:#EDE9FE;
+  --purple-line:#DDD6FE;
+  --dark:#1A1B2E;
+  --green:#059669;
+  --green-bg:#D1FAE5;
+  --green-line:#34D399;
+  --red:#DC2626;
+  --red-bg:#FEE2E2;
+  --red-line:#F87171;
+  --white:#FFFFFF;
+  --hair:#ECEBF5;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%}
+body{
+  background:var(--bg);color:var(--ink);
+  font-family:'Plus Jakarta Sans',system-ui,sans-serif;
+  display:flex;flex-direction:column;height:100vh;overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+header{
+  background:linear-gradient(90deg,#7C3AED 0%,#5B21B6 60%,#4C1D95 100%);
+  color:#fff;padding:13px clamp(16px,2.5vw,30px);
+  display:flex;align-items:center;justify-content:space-between;flex:0 0 auto;
+}
+header .name{font-weight:700;font-size:clamp(13px,1.5vw,16px)}
+header .count{font-family:'JetBrains Mono',monospace;font-size:13px;opacity:.85}
+
+main{
+  flex:1 1 auto;display:flex;align-items:center;justify-content:center;
+  padding:clamp(14px,2.4vh,32px) clamp(14px,3vw,40px);overflow-y:auto;
+}
+.slide{width:100%;max-width:1120px;text-align:center}
+.eyebrow{
+  font-family:'JetBrains Mono',monospace;font-size:11.5px;
+  letter-spacing:.28em;text-transform:uppercase;color:var(--purple);margin-bottom:10px;
+}
+h1{font-size:clamp(22px,3.3vw,38px);font-weight:800;letter-spacing:-.02em;line-height:1.18;margin:0 0 clamp(16px,2.4vh,26px)}
+.caption{
+  margin:clamp(14px,2.2vh,24px) auto 0;color:var(--muted);
+  font-size:clamp(13px,1.45vw,16px);line-height:1.55;max-width:70ch;
+}
+.caption b{color:var(--ink);font-weight:700}
+.rise{opacity:0;transform:translateY(10px);animation:rise .4s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes rise{to{opacity:1;transform:none}}
+
+/* ---- chips & flow ---- */
+.flowrow{display:flex;align-items:center;justify-content:center;gap:clamp(8px,1.5vw,18px);flex-wrap:wrap}
+.flowrow #answer{display:flex;align-items:center;gap:clamp(8px,1.5vw,18px)}
+.chip{
+  background:var(--dark);color:#fff;border-radius:10px;
+  padding:11px 22px;font-family:'JetBrains Mono',monospace;font-weight:500;
+  font-size:clamp(14px,1.8vw,19px);letter-spacing:.12em;
+}
+.chip .lbl{display:block;font-size:10px;letter-spacing:.2em;color:#A78BFA;margin-bottom:5px;text-transform:uppercase}
+.chip.outline{
+  background:var(--white);color:var(--ink);
+  border:1.5px solid var(--purple-line);
+  font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;letter-spacing:0;
+}
+.chip.outline .lbl{color:var(--purple);font-family:'JetBrains Mono',monospace}
+.ar{color:var(--purple);font-size:19px;font-weight:700}
+.arrow{color:var(--purple);font-size:20px;font-weight:700;margin:10px 0}
+
+/* ---- tables ---- */
+.tables{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:clamp(10px,1.8vw,24px);align-items:start;
+  margin-top:clamp(12px,2vh,20px);
+}
+.tcol{text-align:left;transition:.28s ease}
+.tbox{
+  background:var(--white);border:1.5px solid var(--hair);
+  border-radius:10px;overflow:hidden;transition:.28s ease;
+}
+.tcol.dim{opacity:.55}
+.tcol.active .tbox{
+  border:2px solid var(--purple);
+  box-shadow:0 0 0 4px rgba(124,58,237,.11);
+  transform:translateY(-2px);
+}
+.tlabel{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.pill{
+  font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:800;
+  letter-spacing:.12em;text-transform:uppercase;padding:6px 14px;border-radius:6px;
+  background:var(--ink);color:#fff;
+}
+.pill.in{background:var(--ink);color:#fff}
+.pill.jp{background:var(--ink);color:#fff}
+.pill.us{background:var(--ink);color:#fff}
+.tlabel .sub{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted)}
+table.t{width:100%;border-collapse:collapse;font-family:'JetBrains Mono',monospace}
+table.t th{
+  background:var(--purple-soft);color:#4C1D95;
+  font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:500;
+  text-align:left;padding:8px 13px;
+}
+table.t td{padding:8px 13px;font-size:clamp(12px,1.4vw,15px);border-top:1px solid #F3F2FA}
+table.t td.empty{color:#C9C7D8}
+table.t tr.hl td{background:var(--green-bg);color:var(--green);font-weight:700}
+table.t tr.hl-bad td{background:var(--red-bg);color:var(--red);font-weight:700}
+
+/* ---- results ---- */
+.resbox{display:inline-block;border-radius:10px;padding:12px 30px;border:1.5px solid var(--green-line);background:var(--green-bg);animation:rise .35s ease both}
+.resbox .lbl{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--green);margin-bottom:4px}
+.resbox .val{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:clamp(20px,2.6vw,30px);color:var(--green);letter-spacing:.14em}
+.resbox.bad{border-color:var(--red-line);background:var(--red-bg)}
+.resbox.bad .lbl,.resbox.bad .val{color:var(--red)}
+
+.guess{display:inline-flex;flex-direction:column;align-items:center;gap:9px}
+.guess .ask{font-size:13px;color:var(--muted)}
+.reveal{
+  font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;font-size:13.5px;
+  background:var(--white);color:var(--purple);border:1.5px dashed var(--purple-line);
+  padding:11px 24px;border-radius:9px;cursor:pointer;
+}
+.reveal:hover{border-style:solid;background:var(--purple-soft)}
+
+/* ---- inline reveal (sits at the end of the flowrow, right of "read by") ---- */
+.reveal-inline{
+  font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;font-size:13px;
+  background:var(--white);color:var(--purple);border:1.5px dashed var(--purple-line);
+  padding:10px 18px;border-radius:9px;cursor:pointer;white-space:nowrap;
+}
+.reveal-inline:hover{border-style:solid;background:var(--purple-soft)}
+.chip.final{
+  background:var(--white);color:var(--green);
+  border:1.5px solid var(--green-line);background:var(--green-bg);
+  font-family:'Plus Jakarta Sans',sans-serif;font-weight:700;letter-spacing:0;
+}
+.chip.final .lbl{color:var(--green);font-family:'JetBrains Mono',monospace}
+.chip.final.bad{color:var(--red);border-color:var(--red-line);background:var(--red-bg)}
+.chip.final.bad .lbl{color:var(--red)}
+
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.8vw,24px)}
+.pcard{background:var(--white);border:1.5px solid var(--purple-line);border-radius:12px;padding:clamp(12px,1.8vw,18px);text-align:center}
+.pcard.ok{border-color:var(--green-line);background:var(--green-bg)}
+.pcard.bad{border-color:var(--red-line);background:var(--red-bg)}
+.pcard .who{font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:7px}
+.pcard .got{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:clamp(20px,2.9vw,32px);letter-spacing:.14em}
+.pcard.ok .got{color:var(--green)}
+.pcard.bad .got{color:var(--red)}
+.pcard .note{font-size:11.5px;color:var(--muted);margin-top:7px}
+
+.acro{font-size:clamp(20px,3.4vw,40px);font-weight:800;letter-spacing:-.02em;line-height:1.3}
+.acro b{color:var(--purple)}
+.acro-big{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:clamp(42px,8.5vw,98px);color:var(--purple);letter-spacing:.14em;margin-top:12px;line-height:1}
+
+footer{
+  flex:0 0 auto;background:var(--white);border-top:1px solid var(--hair);
+  padding:11px clamp(14px,2.5vw,28px);display:flex;align-items:center;gap:11px;
+}
+.dots{display:flex;gap:7px;flex:1;flex-wrap:wrap}
+.dot{width:9px;height:9px;border-radius:50%;border:none;background:var(--purple-line);cursor:pointer;padding:0;transition:.2s}
+.dot.on{background:var(--purple);transform:scale(1.3)}
+.dot.done{background:#B9AAF0}
+select,button.btn{
+  font-family:'Plus Jakarta Sans',sans-serif;font-size:13.5px;font-weight:700;
+  border-radius:9px;padding:9px 16px;cursor:pointer;
+  border:1.5px solid var(--purple-line);background:var(--white);color:var(--purple);
+}
+select{font-weight:500;color:var(--ink);border-color:#E4E2F2}
+button.btn.solid{background:var(--purple);color:#fff;border-color:var(--purple)}
+button.btn:disabled{opacity:.4;cursor:default}
+button.btn:hover:not(:disabled){filter:brightness(.96)}
+:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+
+@media(max-width:860px){
+  .tables,.trio{grid-template-columns:1fr}
+  .flowrow .ar{transform:rotate(90deg)}
+}
+@media (prefers-reduced-motion:reduce){.rise,.resbox{animation:none;opacity:1;transform:none}}
+</style>
+<style>
+main{min-height:0;align-items:flex-start}.slide{padding:8px 0;margin:auto 0}.flowrow{flex-wrap:nowrap}.flowrow .chip{min-width:0;letter-spacing:0;line-height:1.4;padding:15px 20px}.flowrow .chip .lbl{letter-spacing:.13em}.chip code{font-size:inherit}.chip.final{max-width:420px}.mutednode{opacity:.44}.codebox{background:var(--dark);color:#F5F3FF;text-align:left;border-radius:13px;padding:17px 23px;overflow:auto;max-width:850px;margin:0 auto;font-family:'JetBrains Mono',monospace;font-size:clamp(11px,1.65vw,17px);line-height:1.65;white-space:pre;tab-size:4;box-shadow:0 5px 16px #1a1b2e12}.codebox .kw{color:#C4B5FD}.codebox .str{color:#86EFAC}.codebox .comment{color:#A8ABC2}.codebox .fn{color:#93C5FD}.codebox .focus{background:#7c3aed33;border-left:3px solid #A78BFA;padding-left:8px;display:block;margin-left:-11px}.codebox.compact{font-size:clamp(11px,1.45vw,15px);line-height:1.48}.two{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:stretch}.two .codebox{width:100%;height:100%;font-size:clamp(10px,1.3vw,14px)}.sectionlabel{font:500 11px 'JetBrains Mono',monospace;letter-spacing:.15em;color:var(--purple);text-transform:uppercase;margin:0 0 9px;text-align:left}.block{min-width:0;text-align:left}.pcard .got{font-size:clamp(16px,2.1vw,25px);letter-spacing:0}.pcard .note{font-size:13px;line-height:1.5}.pcard{padding:20px 14px}.stack{display:grid;gap:12px;max-width:840px;margin:auto}.output{background:var(--green-bg);border:1px solid var(--green-line);border-radius:10px;padding:14px 20px;color:#065f46;font:500 clamp(12px,1.5vw,16px)/1.6 'JetBrains Mono',monospace;white-space:pre-wrap;text-align:left;overflow-wrap:anywhere}.outlabel{font:600 10px 'JetBrains Mono',monospace;color:var(--green);letter-spacing:.18em;text-transform:uppercase;margin-bottom:6px}.revealzone{margin:16px auto 0;max-width:850px}.revealzone:empty{display:none}.smallnote{font-size:12px;color:var(--muted);margin-top:10px}.bigcode{font:700 clamp(22px,4vw,44px)/1.3 'JetBrains Mono',monospace;color:var(--purple);margin:18px auto}.branch{display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:780px;margin:auto}.branch .pcard{position:relative}.branchlines{width:70%;height:34px;display:block;margin:0 auto}.control{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:0 0 18px}.control input{border:1.5px solid var(--purple-line);background:white;border-radius:8px;padding:10px 14px;font:500 15px 'JetBrains Mono',monospace;max-width:90%;color:var(--ink)}.control input[type=number]{width:110px}.control input[type=text]{width:300px}.type{font:500 10px 'JetBrains Mono',monospace;color:var(--muted);margin-top:7px}.flowitem{min-width:0;flex:1;max-width:290px}.flowitem .chip{height:100%;overflow-wrap:anywhere}.links{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:18px}.links a{color:var(--purple);text-decoration:none;font-size:13px;border-bottom:1px solid var(--purple-line);padding:4px}.finalrow{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}.methodrow{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.methodrow .pcard{text-align:left}.methodrow pre{font-size:12px;white-space:pre-wrap;color:var(--purple);line-height:1.5}.dot{min-width:9px;min-height:9px}.fullscreen{padding:9px 12px!important}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+@media(max-width:760px){main{align-items:flex-start}.slide{margin:auto 0}.flowrow{flex-wrap:wrap}.flowrow .ar{transform:none}.two,.methodrow{grid-template-columns:1fr}.flowitem{flex:0 1 100%;max-width:100%}.flowrow.flowstack{flex-direction:column}.flowrow.flowstack .ar{transform:rotate(90deg)}.codebox{padding:13px 15px}.branch{gap:8px}footer{gap:7px;flex-wrap:wrap}.dots{flex-basis:100%;justify-content:center}.fullscreen{display:none}select,button.btn{padding:8px 11px}h1{margin-bottom:17px}}
+@media(max-height:700px) and (min-width:761px){h1{font-size:28px;margin-bottom:15px}.caption{margin-top:12px;font-size:13px}.codebox.compact{font-size:12px;line-height:1.35;padding:12px 20px}.eyebrow{margin-bottom:7px}.pcard{padding:13px}.slide{padding:0}}
+</style></head>
+<body>
+<header><div class="name">LCEL · LangChain Expression Language</div><div class="count" id="count"></div></header>
+<main><div class="slide" id="slide"></div></main>
+<footer><div class="dots" id="dots"></div><select id="speed" aria-label="Play speed"><option value="14000">Slow</option><option value="9500" selected>Normal</option><option value="6000">Fast</option></select><button class="btn fullscreen" id="full" title="Fullscreen (F)">⛶</button><button class="btn" id="back">← Back</button><button class="btn solid" id="play">▶ Play</button><button class="btn solid" id="next">Next →</button></footer>
+<script>
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const chip=(label,value,cls='')=>`<div class="chip ${cls}"><span class="lbl">${label}</span>${esc(value)}</div>`;
+const ar='<div class="ar">→</div>';
+const flow=(...nodes)=>`<div class="flowrow flowstack">${nodes.join(ar)}</div>`;
+const out=(value,label='Illustrative output')=>`<div class="output"><div class="outlabel">${label}</div>${esc(value)}</div>`;
+const code=(s,compact=false)=>`<pre class="codebox${compact?' compact':''}">${esc(s).replace(/(&quot;.*?&quot;)/g,'<span class="str">$1</span>').replace(/\b(from|import|def|return|for|in|print)\b/g,'<span class="kw">$1</span>')}</pre>`;
+const block=(label,content)=>`<div class="block"><div class="sectionlabel">${label}</div>${content}</div>`;
+const reveal=(html,label='Reveal answer')=>`<div class="revealzone"><button class="reveal" data-reveal="${esc(html)}">${label}</button></div>`;
+const setup=`from dotenv import load_dotenv
+from langchain_groq import ChatGroq
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+
+load_dotenv()
+prompt = ChatPromptTemplate.from_template(
+    "Classify this review as Positive or Negative: {review}"
+)
+llm = ChatGroq(model="openai/gpt-oss-20b")
+parser = StrOutputParser()`;
+const review='Excellent product and fast delivery.';
+const promptText='Classify this review as Positive or Negative: '+review;
+const complete=setup+'\n\nchain = prompt | llm | parser\nresult = chain.invoke({"review": "Excellent product and fast delivery."})\nprint(result)\n';
+const SLIDES=[
+{eyebrow:'01 · The problem',title:'Turn customer reviews into useful results',body:`${flow(chip('Customer review','Excellent product!'),chip('Goal','Classify sentiment','outline'),chip('Result','Positive','final'))}<div class="arrow">↓</div><div class="trio"><div class="pcard"><div class="who">01 · Prompt template</div><div class="got">Prepare instructions</div><div class="note">ChatPromptTemplate</div></div><div class="pcard"><div class="who">02 · Chat model</div><div class="got">Generate a reply</div><div class="note">ChatGroq</div></div><div class="pcard"><div class="who">03 · Output parser</div><div class="got">Extract text</div><div class="note">StrOutputParser</div></div></div>`,caption:'Each component performs one task. We need to connect these three components into a single workflow.'},
+{eyebrow:'02 · Introducing LCEL',title:'Connect the components with a pipe (|)',body:`<div class="two">${block('Without LCEL',code('data = {"review": "Excellent!"}\np = prompt.invoke(data)\nr = llm.invoke(p)\nresult = parser.invoke(r)\nprint(result)'))}${block('With LCEL',code('data = {"review": "Excellent!"}\nchain = prompt | llm | parser\nresult = chain.invoke(data)\nprint(result)'))}</div><div class="bigcode">prompt | llm | parser</div>${flow(chip('Step 1','Prompt'),chip('Step 2','Model'),chip('Step 3','Parser','final'))}`,caption:'<b>LCEL (LangChain Expression Language)</b> connects compatible components. The pipe creates a RunnableSequence; invoke() executes it, passing each output to the next step.'},
+{eyebrow:'03 · Interactive data flow',title:'What travels through the chain?',body:`<div class="control"><label for="review">Review</label><input id="review" type="text" value="${review}"><button class="btn solid" id="advance">Next component →</button><button class="btn" id="reset">Reset</button></div><div id="pipeline"></div>`,caption:'The input dictionary becomes a formatted prompt (ChatPromptValue), then an AIMessage, and finally a Python string. The AI response is simulated; the parser extracts text but does not validate sentiment.',kind:'pipeline'},
+{eyebrow:'04 · Complete Python program',title:'Build and run your first LCEL chain',body:`${code(complete.trim(),true)}<div class="smallnote">Install: <code>pip install -U langchain langchain-groq python-dotenv</code> · Set <code>GROQ_API_KEY</code> in .env</div><div class="finalrow" style="margin-top:10px"><button class="btn" id="copyProgram">Copy Python program</button><button class="reveal" id="showOutput">Reveal output</button><span id="copyStatus" role="status"></span></div><div id="exampleOutput" hidden style="margin:9px auto 0;max-width:850px">${out('Positive')}</div>`,caption:'Reuse the PyCharm and Groq setup from the previous chapter. Save as main.py and run <b>python main.py</b>. Actual responses may vary.'},
+{eyebrow:'05 · RunnableLambda',title:'LCEL can also connect Python functions',body:`${code('from langchain_core.runnables import RunnableLambda\n\nadd = RunnableLambda(lambda x: x + 2)\nmultiply = RunnableLambda(lambda x: x * 10)\nchain = add | multiply\n\nprint(chain.invoke(5))',true)}<div class="control" style="margin-top:15px"><label for="number">Input number</label><input id="number" type="number" value="5" min="-10000" max="10000" step="1"><button id="calculate" class="btn solid">Invoke</button></div><div id="mathflow"></div><div class="links"><a href="https://reference.langchain.com/python/langchain-core/runnables" target="_blank" rel="noopener">Official Runnable reference ↗</a><a href="https://docs.langchain.com/oss/python/integrations/chat/groq" target="_blank" rel="noopener">ChatGroq ↗</a></div>`,caption:'RunnableLambda wraps a Python function so it can participate in a chain. LCEL is a way to compose workflows, not an AI agent. No API key is needed for this example.',kind:'math'}
+];
+const slideEl=document.getElementById('slide'),dotsEl=document.getElementById('dots'),countEl=document.getElementById('count'),backBtn=document.getElementById('back'),nextBtn=document.getElementById('next'),playBtn=document.getElementById('play'),speedEl=document.getElementById('speed');
+let cur=0,playing=false,timer=null,revealTimer=null,step=0;
+function stop(){playing=false;playBtn.textContent='▶ Play';clearInterval(timer);clearTimeout(revealTimer);timer=null;}
+function doReveal(b){if(b&&b.isConnected){b.parentElement.innerHTML=b.dataset.reveal;}}
+function scheduleReveal(){clearTimeout(revealTimer);const b=slideEl.querySelector('[data-reveal]');const show=document.getElementById('showOutput');if(playing&&(b||show))revealTimer=setTimeout(()=>{if(b)doReveal(b);if(show&&show.isConnected)show.click();},Number(speedEl.value)*.45);}
+function go(i){cur=Math.max(0,Math.min(i,SLIDES.length-1));const s=SLIDES[cur];clearTimeout(revealTimer);slideEl.innerHTML=`<div class="eyebrow rise">${s.eyebrow}</div><h1 class="rise">${s.title}</h1><div class="rise">${s.body}</div><p class="caption rise">${s.caption}</p>`;slideEl.querySelectorAll('.rise').forEach((el,k)=>el.style.animationDelay=k*70+'ms');document.querySelector('main').scrollTop=0;countEl.textContent=`${cur+1} / ${SLIDES.length}`;backBtn.disabled=cur===0;nextBtn.disabled=cur===SLIDES.length-1;[...dotsEl.children].forEach((d,k)=>{d.classList.toggle('on',k===cur);d.classList.toggle('done',k<cur);d.setAttribute('aria-current',k===cur?'step':'false')});slideEl.querySelectorAll('[data-reveal]').forEach(b=>b.onclick=()=>doReveal(b));if(s.kind==='pipeline')initPipeline();if(s.kind==='math')initMath();const show=document.getElementById('showOutput');if(show)show.onclick=()=>{document.getElementById('exampleOutput').hidden=false;show.hidden=true;};const cp=document.getElementById('copyProgram');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(complete);document.getElementById('copyStatus').textContent=' Copied!';}catch{const ta=document.createElement('textarea');ta.value=complete;document.body.append(ta);ta.select();const ok=document.execCommand('copy');ta.remove();document.getElementById('copyStatus').textContent=ok?' Copied!':' Copy unavailable in this browser.';}};if(cur===SLIDES.length-1&&playing)stop();scheduleReveal();}
+function initPipeline(){step=0;const input=document.getElementById('review'),next=document.getElementById('advance');function draw(){const text=input.value.trim()||'Excellent product!';const samples={'Excellent product and fast delivery.':'Positive','Excellent product!':'Positive','Delivery was late.':'Negative'};const simulated=samples[text]||'[Simulated model reply]';const vals=[JSON.stringify({review:text}),'Classify this review as Positive or Negative: '+text,'content="'+simulated+'"',simulated];const labels=['Input · dict','Prompt · ChatPromptValue','Model · AIMessage','Parser · str'];document.getElementById('pipeline').innerHTML=flow(...labels.map((l,i)=>`<div class="flowitem ${i>step?'mutednode':''}">${chip(l,i>step?'Waiting…':vals[i],i===3&&i<=step?'final':i===step?'outline':'')}</div>`))+`<div class="smallnote">Step ${step+1} of 4 · ${['Provide input','Format prompt','Receive message','Extract text'][step]}</div>`;next.disabled=step===3;}next.onclick=()=>{stop();step=Math.min(3,step+1);draw()};document.getElementById('reset').onclick=()=>{stop();step=0;draw()};input.oninput=()=>{stop();step=0;draw()};draw();}
+function initMath(){const input=document.getElementById('number');function draw(){const n=Number(input.value);if(input.value===''||!Number.isFinite(n)){document.getElementById('mathflow').innerHTML='<p class="smallnote">Enter a valid number.</p>';return}document.getElementById('mathflow').innerHTML=flow(chip('Input',n),chip('Add 2',n+2,'outline'),chip('Multiply by 10',(n+2)*10,'final'));}document.getElementById('calculate').onclick=()=>{stop();draw()};input.oninput=draw;draw();}
+function start(){if(cur===SLIDES.length-1)go(0);playing=true;playBtn.textContent='❚❚ Pause';scheduleReveal();timer=setInterval(()=>{if(cur===SLIDES.length-1)stop();else go(cur+1)},+speedEl.value);}
+SLIDES.forEach((s,i)=>{const b=document.createElement('button');b.className='dot';b.title=s.title;b.setAttribute('aria-label',`Slide ${i+1}: ${s.title}`);b.onclick=()=>{stop();go(i)};dotsEl.appendChild(b)});
+playBtn.onclick=()=>playing?stop():start();backBtn.onclick=()=>{stop();go(cur-1)};nextBtn.onclick=()=>{stop();go(cur+1)};speedEl.onchange=()=>{if(playing){stop();start()}};
+function fullscreen(){if(document.fullscreenElement)document.exitFullscreen?.();else document.documentElement.requestFullscreen?.().catch(()=>{});}
+document.getElementById('full').onclick=fullscreen;document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea,button,a'))return;if(['ArrowRight','PageDown','ArrowLeft','PageUp',' '].includes(e.key))e.preventDefault();if(e.key==='ArrowRight'||e.key==='PageDown'){stop();go(cur+1)}if(e.key==='ArrowLeft'||e.key==='PageUp'){stop();go(cur-1)}if(e.key===' ')playing?stop():start();if(e.key==='Enter')doReveal(slideEl.querySelector('[data-reveal]'));if(e.key.toLowerCase()==='f')fullscreen()});go(0);
+</script></body></html>
