@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI document summarizer, visually</title>
+<meta name="claude:search" content="An interactive, animated walkthrough of a LangChain PDF summarizer: a PDF flows through PyPDFLoader, a ChatPromptTemplate, a Groq chat model and a StrOutputParser to become a summary. Learners run the chain step by step, switch documents, and try breaking it. Dark grid background with purple and yellow accents, like a coding course pipeline explainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c0d11;--panel:#15161d;--panel2:#1c1d26;--line:#2a2b36;--ink:#f4f4f6;--mute:#a3a3b2;--txt2:#dddde6;--grid:rgba(255,255,255,.035);--shadow:#fff;--errt:#ffc1c7;--pyt:#ffd21f;--pur:#7b3ff2;--pur2:#a580ff;--yel:#ffd21f;--py:#ffd21f;--lc:#a580ff;--ai:#5cd3ff;--red:#ff5d6c;--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+:root[data-mode=light]{color-scheme:light;--bg:#f6f5fb;--panel:#fff;--panel2:#f1eff8;--line:#dcd9e8;--ink:#15141c;--mute:#5d5b6e;--txt2:#2b2a36;--grid:rgba(60,40,120,.07);--shadow:#15141c;--errt:#a3001a;--pyt:#9a7200;--lc:#6a2fe0;--ai:#0a86b8;--pur2:#6a2fe0}
+:root[data-mode=light] .ic{background:#1c1d26;border-color:#1c1d26}
+:root[data-mode=light] .st.done .ic{border-color:var(--pur)}
+.code-card{--panel:#15161d;--panel2:#1c1d26;--line:#2a2b36;--ink:#f4f4f6;--mute:#a3a3b2;background:#15161d;color:#f4f4f6}
+.mode{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--panel);color:var(--ink);border:1px solid var(--line);padding:0 14px;border-radius:22px}
+.mode svg{width:18px;height:18px}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:56px 56px;color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.5vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(30px,4.6vw,50px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:10px 0 0;max-width:60ch}
+.logo{display:inline-block;background:var(--pur);color:#fff;font-weight:800;padding:4px 12px;border-radius:4px 4px 12px 4px;margin-bottom:14px;font-size:15px}
+/* controls */
+.ctrl{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:22px}
+button{font:inherit;cursor:pointer;border:0;border-radius:2px;min-height:44px}
+button:focus-visible,.st:focus-visible{outline:3px solid var(--pur2);outline-offset:3px}
+.go{background:var(--yel);color:#111;font-weight:700;padding:0 26px;box-shadow:5px 5px 0 var(--shadow);transition:transform .12s,box-shadow .12s}
+.go:active{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--shadow)}
+.gh{background:var(--panel2);color:var(--ink);padding:0 16px;border:1px solid var(--line)}
+.gh:hover{border-color:var(--pur2)}
+.seg{display:flex;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);padding:4px;gap:4px}
+.seg button{background:none;color:var(--mute);padding:0 14px;min-height:38px}
+.seg button[aria-pressed=true]{background:var(--pur);color:#fff}
+.lbl{color:var(--mute);font-size:14px}
+/* pipeline */
+.pipe{position:relative;margin-top:26px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;padding:18px 0 8px}
+.track{position:absolute;left:4%;right:4%;top:54px;height:3px;background:repeating-linear-gradient(90deg,var(--line) 0 10px,transparent 10px 18px)}
+.track i{position:absolute;inset:0;width:0;background:linear-gradient(90deg,var(--pur),var(--yel));transition:width .6s ease}
+.st{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;background:none;color:var(--ink);padding:0;text-align:center}
+.ic{width:74px;height:74px;display:grid;place-items:center;background:var(--panel);border:2px solid var(--line);border-radius:14px;transition:all .35s;position:relative;z-index:1}
+.ic svg{width:40px;height:40px}
+.st b{font-size:14px;font-weight:700;line-height:1.2}
+.st small{font-size:13px;color:var(--mute);font-family:var(--mono)}
+.st.done .ic{border-color:var(--pur)}
+.st.now .ic{border-color:var(--yel);box-shadow:0 0 0 6px rgba(255,210,31,.15),0 10px 30px rgba(123,63,242,.35);transform:translateY(-4px) scale(1.06)}
+.st.err .ic{border-color:var(--red);box-shadow:0 0 0 6px rgba(255,93,108,.18);animation:shake .4s}
+.st.skip{opacity:.35}
+.st.skip .ic{border-style:dashed}
+.who{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.packet{position:absolute;left:0;top:0;z-index:3;pointer-events:none;background:var(--yel);color:#111;font:600 13px/1 var(--mono);padding:7px 10px;border-radius:20px;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.5);transition:transform .7s cubic-bezier(.6,.05,.3,1),background .3s;opacity:0}
+.packet.on{opacity:1}
+.packet.bad{background:var(--red);color:#fff}
+@media(max-width:820px){.pipe{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:48px;padding-top:40px}.track{display:none}.ic{width:60px;height:60px}.ic svg{width:32px;height:32px}}
+@media(max-width:430px){.pipe{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* stage */
+.stage{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;margin-top:18px;align-items:start}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.view{min-height:360px;display:flex;flex-direction:column}
+.vh{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+.vh h2{margin:0;font-size:20px;line-height:1.2}
+.tag{font-size:13px;padding:3px 10px;border-radius:20px;border:1px solid currentColor;white-space:nowrap}
+.vb{flex:1;padding:20px 18px;display:flex;flex-direction:column;gap:14px}
+.desk{font-size:15px;color:var(--mute);border-top:1px solid var(--line);padding:12px 18px;display:flex;gap:10px;align-items:flex-start}
+.desk svg{flex:none;width:22px;height:22px;margin-top:1px}
+.io{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
+.ty{font-family:var(--mono);font-size:13px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:4px 8px;border-radius:4px}
+.ty.y{border-color:var(--yel);color:var(--pyt)}
+.arrow{color:var(--pur2)}
+/* code */
+.code{font:13.5px/1.75 var(--mono);padding:12px 0;overflow-x:auto}
+.code div{padding:0 16px;white-space:pre;color:#c9c9d6;transition:background .3s,color .3s;border-left:3px solid transparent}
+.code .c{color:#6e6f80}
+.code .hl{background:rgba(123,63,242,.22);border-left-color:var(--yel);color:#fff}
+.codeh{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);font-size:14px;color:var(--mute)}
+.codeh button{min-height:34px;padding:0 12px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);font-size:13px}
+/* experiments */
+.exp{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:18px}
+.tog{display:flex;gap:14px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:14px 16px;border-radius:6px;cursor:pointer;text-align:left;color:var(--ink)}
+.tog .sw{flex:none;width:46px;height:26px;border-radius:13px;background:var(--line);position:relative;transition:background .25s}
+.tog .sw::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .25s}
+.tog[aria-pressed=true]{border-color:var(--red)}
+.tog[aria-pressed=true] .sw{background:var(--red)}
+.tog[aria-pressed=true] .sw::after{transform:translateX(20px)}
+.tog span{font-size:15px}.tog small{display:block;color:var(--mute);font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;color:var(--mute);margin-top:12px}
+/* visuals */
+.pdf{width:150px;height:190px;background:#f4f4f6;border-radius:4px 22px 4px 4px;position:relative;margin:0 auto;padding:22px 16px;box-shadow:10px 12px 0 rgba(123,63,242,.5);animation:pop .5s}
+.pdf i{display:block;height:7px;background:#c9c9d6;border-radius:3px;margin-bottom:9px}
+.pdf em{position:absolute;bottom:14px;left:14px;background:var(--red);color:#fff;font:700 12px var(--mono);padding:2px 7px;border-radius:3px;font-style:normal}
+.path{font:13px var(--mono);color:var(--pyt);text-align:center;overflow-wrap:anywhere}
+.docs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.doc{background:var(--panel2);border:1px solid var(--pur);border-radius:6px;padding:12px;font:12.5px/1.5 var(--mono);animation:fly .6s both}
+.doc b{color:var(--pur2);font-weight:600}
+.doc p{margin:4px 0 8px;color:var(--txt2);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.strip{background:var(--panel2);border:1px solid var(--yel);border-radius:6px;padding:12px;font:12.5px/1.6 var(--mono);color:var(--txt2);max-height:140px;overflow:hidden;position:relative;animation:merge .7s both}
+.strip::after{content:"";position:absolute;left:0;right:0;bottom:0;height:40px;background:linear-gradient(transparent,var(--panel2))}
+.big{font-size:clamp(34px,5vw,48px);font-weight:800;line-height:1;color:var(--pyt)}
+.row{display:flex;flex-wrap:wrap;gap:22px;align-items:end}
+.row div small{display:block;color:var(--mute);font-size:13px}
+.msg{border-radius:10px;padding:12px 14px;font-size:14px;line-height:1.5;animation:fly .5s both;max-width:100%}
+.msg b{display:block;font:600 12px var(--mono);margin-bottom:4px}
+.sys{background:rgba(123,63,242,.18);border:1px solid var(--pur)}
+.sys b{color:var(--pur2)}
+.hum{background:var(--panel2);border:1px solid var(--line);animation-delay:.25s}
+.hum b{color:var(--mute)}
+.slot{display:inline-block;border:2px dashed var(--yel);color:var(--pyt);font-family:var(--mono);font-size:13px;padding:1px 6px;border-radius:4px;transition:all .5s;vertical-align:middle;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slot.fill{border-style:solid;background:rgba(255,210,31,.12);color:var(--ink);white-space:normal}
+.slot.bad{border-color:var(--red);color:var(--red)}
+.errbox{background:rgba(255,93,108,.12);border:1px solid var(--red);color:var(--errt);padding:12px 14px;border-radius:6px;font:13px/1.5 var(--mono);animation:shake .4s;overflow-wrap:anywhere}
+.chip{display:flex;align-items:center;gap:14px}
+.brain{width:64px;height:64px;flex:none;border-radius:16px;background:radial-gradient(circle at 35% 30%,#8ee6ff,#2a7fd6);display:grid;place-items:center;animation:pulse 1.2s infinite}
+.brain svg{width:36px;height:36px}
+.env{background:var(--panel2);border:1px solid var(--ai);border-radius:6px;padding:12px 14px;font:12.5px/1.65 var(--mono);overflow-wrap:anywhere}
+.env .k{color:var(--ai)}
+.env .meta{transition:all .6s}
+.env.strip-meta .meta{opacity:.15;text-decoration:line-through}
+.out{background:var(--panel2);border:1px solid var(--yel);border-radius:6px;padding:12px 14px;font:13px/1.6 var(--mono);color:var(--ink);overflow-wrap:anywhere;animation:fly .5s .5s both}
+.term{background:#07080a;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.term .bar{display:flex;gap:6px;padding:8px 10px;background:#17181f}
+.term .bar i{width:10px;height:10px;border-radius:50%;background:#444}
+.term pre{margin:0;padding:12px 14px;font:13px/1.6 var(--mono);color:#e6e6ee;white-space:pre-wrap;overflow-wrap:anywhere;min-height:180px}
+.term .h{color:var(--yel);font-weight:600}
+.cur::after{content:"▋";color:var(--yel);animation:blink 1s steps(1) infinite}
+.note{font-size:13px;color:var(--mute)}
+.tok{display:inline-block;animation:fade .25s both}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:14px}
+.flow .ty{opacity:.35;transition:opacity .3s}
+.flow .ty.lit{opacity:1;border-color:var(--yel)}
+footer{color:var(--mute);font-size:14px}
+@keyframes pop{from{transform:scale(.6) rotate(-6deg);opacity:0}}
+@keyframes fly{from{transform:translateY(18px);opacity:0}}
+@keyframes merge{from{transform:scaleX(.4);opacity:0}}
+@keyframes pulse{50%{transform:scale(1.07);box-shadow:0 0 0 10px rgba(92,211,255,.12)}}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@keyframes blink{50%{opacity:0}}
+@keyframes fade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<section class="band">
+<div class="wrap">
+<header>
+<div>
+<span class="logo">Agentic AI · Lessons 6 & 7</span>
+<h1>Watch a PDF become a summary</h1>
+<p class="sub">Press <b>Run the chain</b> and follow the data through every step of <code>summarizer.py</code>. Click any station to jump to it.</p>
+</div>
+</header>
+
+<div class="ctrl">
+<button class="go" id="run">▶ Run the chain</button>
+<button class="gh" id="prev" aria-label="Previous step">← Back</button>
+<button class="gh" id="next" aria-label="Next step">Next →</button>
+<button class="gh" id="reset">Reset</button>
+<button class="mode" id="mode" aria-label="Switch light or dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v3M12 20v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M1 12h3M20 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span id="modeL">Light mode</span></button>
+<span class="lbl">Document:</span>
+<div class="seg" id="docs" role="group" aria-label="Choose a document"></div>
+</div>
+
+<div class="pipe" id="pipe"><div class="track"><i id="fill"></i></div><div class="packet" id="packet"></div></div>
+<div class="legend"><span><i class="who" style="background:var(--py)"></i>Python runs it</span><span><i class="who" style="background:var(--lc)"></i>LangChain handles it</span><span><i class="who" style="background:var(--ai)"></i>The AI decides</span></div>
+
+<div class="stage">
+<div class="card view">
+<div class="vh"><h2 id="vt">Ready</h2><span class="tag" id="vwho"></span></div>
+<div class="vb" id="vb"></div>
+<div class="io" id="vio" style="padding:0 18px 14px"></div>
+<div class="desk"><svg viewBox="0 0 24 24" fill="none" stroke="#ffd21f" stroke-width="2"><circle cx="12" cy="7" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg><span id="vdesk"></span></div>
+</div>
+<div class="card code-card">
+<div class="codeh"><span>summarizer.py</span><button id="copy">Copy code</button></div>
+<div class="code" id="code"></div>
+</div>
+</div>
+
+<div class="flow" id="flow"></div>
+</div>
+</section>
+
+<section class="band" style="padding-top:0">
+<div class="wrap">
+<h2 style="font-size:clamp(24px,3vw,32px);margin:0 0 4px">Try breaking it</h2>
+<p class="sub" style="margin:0">Turn on a mistake, then run the chain again and see where it fails.</p>
+<div class="exp">
+<button class="tog" id="tKey" aria-pressed="false"><i class="sw"></i><span>Use the wrong key<small>invoke({"pdf_text": ...}) instead of "document_text"</small></span></button>
+<button class="tog" id="tParse" aria-pressed="false"><i class="sw"></i><span>Remove the output parser<small>summary_prompt | llm (no StrOutputParser)</small></span></button>
+</div>
+</div>
+</section>
+
+<footer class="band" style="padding-top:0"><div class="wrap">The documents and summaries here are classroom samples with made-up data. Real AI output wording varies between runs.</div></footer>
+
+<script>
+{
+const DOCS={
+tax:{name:"Tax notice",file:"income_tax_notice.pdf",pages:["Income Tax Department - Notice of Demand. Assessment Year: 2023-24. On processing your return, the following discrepancies were found: interest income of Rs 18,400 not declared...","Demand and Required Action. An outstanding tax demand of Rs 95,750 has been raised. Respond within 30 days through the e-filing portal..."],chars:1313,
+sum:[["Summary","Income tax demand notice for AY 2023-24. Rs 95,750 is due because of undeclared income and excess claims. Respond within 30 days."],["Key points","Interest of Rs 18,400 not declared · Excess TDS of Rs 12,000 · Rs 25,000 of 80C disallowed"],["Dates & figures","12 Aug 2024 · Rs 95,750 · 30 days"],["Action required","Accept and pay, or dispute on the e-filing portal"],["Risks","Recovery proceedings and penalties"]]},
+inv:{name:"Invoice",file:"invoice_march.pdf",pages:["INVOICE #INV-2291. Bill to: Sharma Traders. 40 x LED panels @ Rs 1,250. GST 18%. Total payable: Rs 59,000. Due date: 15 April 2025. Late fee 2% per month."],chars:612,
+sum:[["Summary","Invoice INV-2291 to Sharma Traders for 40 LED panels. Rs 59,000 including GST, due 15 April 2025."],["Key points","40 units @ Rs 1,250 · GST 18% added"],["Dates & figures","Rs 59,000 · Due 15 Apr 2025"],["Action required","Pay before the due date"],["Risks","Late fee of 2% per month"]]},
+meet:{name:"Meeting notes",file:"team_meeting.pdf",pages:["Weekly sync, 3 March. Attendees: Priya, Arjun, Neha. Website launch moved to 20 March. Arjun to fix the payment bug.","Neha to share the test report by Friday. Budget approved: Rs 2 lakh for ads. No risks raised."],chars:845,
+sum:[["Summary","Weekly sync: launch moved to 20 March, Rs 2 lakh ad budget approved, two owners assigned tasks."],["Key points","Launch date moved · Payment bug assigned to Arjun · Test report from Neha"],["Dates & figures","3 Mar · 20 Mar launch · Rs 2 lakh"],["Action required","Arjun fixes the bug; Neha shares the report by Friday"],["Risks","Not mentioned"]]}
+};
+const CODE=[["# summarizer.py - AI Document Summarizer (Lessons 6 & 7)", [], 1], ["", []], ["from dotenv import load_dotenv", []], ["from langchain_community.document_loaders import PyPDFLoader", []], ["from langchain_core.prompts import ChatPromptTemplate", []], ["from langchain_core.output_parsers import StrOutputParser", []], ["from langchain_groq import ChatGroq", []], ["", []], ["load_dotenv()  # reads GROQ_API_KEY from the .env file", []], ["", []], ["# ---------- Lesson 6, Step 1: Load the PDF ----------", [], 1], ["loader = PyPDFLoader(\"documents/FILE\")", [0]], ["pages = loader.load()  # list of Document objects (one per page)", [1]], ["", []], ["document_text = \"\\n\".join(page.page_content for page in pages)", [2]], ["print(f\"Loaded {len(pages)} pages, {len(document_text)} characters\")", [2]], ["", []], ["# ---------- Lesson 6, Step 2: Create the prompt ----------", [], 1], ["summary_prompt = ChatPromptTemplate.from_messages([", [3]], ["    (\"system\", \"You are an expert document analyst. \"", [3]], ["               \"Use only the information in the document. \"", [3]], ["               \"If something is not mentioned, write 'Not mentioned'.\"),", [3]], ["    (\"human\", \"Analyze this document:\\n\\n{document_text}\\n\\n\"", [3]], ["              \"Provide:\\n\"", [3]], ["              \"1. A 3-4 line summary\\n\"", [3]], ["              \"2. Key points\\n\"", [3]], ["              \"3. Important dates, numbers, or figures\\n\"", [3]], ["              \"4. Action required\\n\"", [3]], ["              \"5. Risks or consequences\"),", [3]], ["])", [3]], ["", []], ["# ---------- Lesson 6, Step 3: Create the Chat Model ----------", [], 1], ["llm = ChatGroq(model=\"openai/gpt-oss-120b\")", [4]], ["", []], ["# ---------- Lesson 7, Step 4: Build the chain ----------", [], 1], ["summary_chain = summary_prompt | llm | StrOutputParser()", [4, 5]], ["", []], ["# ---------- Lesson 7, Step 5: Run the chain ----------", [], 1], ["summary = summary_chain.invoke({\"document_text\": document_text})", [3, 4, 5]], ["", []], ["# ---------- Lesson 7, Step 6: Show the result ----------", [], 1], ["print(summary)", [6]]];
+const FULL="# summarizer.py - AI Document Summarizer (Lessons 6 & 7)\n\nfrom dotenv import load_dotenv\nfrom langchain_community.document_loaders import PyPDFLoader\nfrom langchain_core.prompts import ChatPromptTemplate\nfrom langchain_core.output_parsers import StrOutputParser\nfrom langchain_groq import ChatGroq\n\nload_dotenv()  # reads GROQ_API_KEY from the .env file\n\n# ---------- Lesson 6, Step 1: Load the PDF ----------\nloader = PyPDFLoader(\"documents/income_tax_notice.pdf\")\npages = loader.load()  # list of Document objects (one per page)\n\ndocument_text = \"\\n\".join(page.page_content for page in pages)\nprint(f\"Loaded {len(pages)} pages, {len(document_text)} characters\")\n\n# ---------- Lesson 6, Step 2: Create the prompt ----------\nsummary_prompt = ChatPromptTemplate.from_messages([\n    (\"system\", \"You are an expert document analyst. \"\n               \"Use only the information in the document. \"\n               \"If something is not mentioned, write 'Not mentioned'.\"),\n    (\"human\", \"Analyze this document:\\n\\n{document_text}\\n\\n\"\n              \"Provide:\\n\"\n              \"1. A 3-4 line summary\\n\"\n              \"2. Key points\\n\"\n              \"3. Important dates, numbers, or figures\\n\"\n              \"4. Action required\\n\"\n              \"5. Risks or consequences\"),\n])\n\n# ---------- Lesson 6, Step 3: Create the Chat Model ----------\nllm = ChatGroq(model=\"openai/gpt-oss-120b\")\n\n# ---------- Lesson 7, Step 4: Build the chain ----------\nsummary_chain = summary_prompt | llm | StrOutputParser()\n\n# ---------- Lesson 7, Step 5: Run the chain ----------\nsummary = summary_chain.invoke({\"document_text\": document_text})\n\n# ---------- Lesson 7, Step 6: Show the result ----------\nprint(summary)\n";
+const W={py:["Python","var(--pyt)"],lc:["LangChain","var(--lc)"],ai:["The AI (Groq)","var(--ai)"]};
+const ST=[
+{n:"PDF file",s:"input",who:"py",t:"The PDF file",ty:"file path",ic:'<path d="M12 6h16l8 8v28H12z" fill="#f4f4f6"/><path d="M28 6v8h8" fill="#c9c9d6"/><rect x="15" y="30" width="14" height="7" rx="1.5" fill="#ff5d6c"/>',
+desk:"A customer hands a document to the help desk."},
+{n:"Loader",s:".load()",who:"lc",t:"PyPDFLoader reads every page",ty:"list[Document]",ic:'<rect x="8" y="10" width="20" height="26" rx="2" fill="#a580ff"/><rect x="18" y="14" width="20" height="26" rx="2" fill="#f4f4f6"/><path d="M22 22h12M22 27h12M22 32h8" stroke="#7b3ff2" stroke-width="2"/>',
+desk:"The assistant reads the document page by page."},
+{n:"Join",s:'"\\n".join',who:"py",t:"Join pages into one string",ty:"str",ic:'<rect x="6" y="12" width="12" height="10" rx="2" fill="#a580ff"/><rect x="6" y="26" width="12" height="10" rx="2" fill="#a580ff"/><path d="M19 17h6l4 7-4 7h-6" stroke="#ffd21f" stroke-width="2.5" fill="none"/><rect x="31" y="18" width="11" height="12" rx="2" fill="#ffd21f"/>',
+desk:"All pages go into one folder, so nothing gets lost."},
+{n:"Prompt",s:"ChatPromptTemplate",who:"lc",t:"Fill the blank in the prompt",ty:"[SystemMessage, HumanMessage]",ic:'<rect x="8" y="8" width="32" height="32" rx="4" fill="#f4f4f6"/><path d="M13 15h22M13 21h14" stroke="#7b3ff2" stroke-width="2.5"/><rect x="13" y="26" width="22" height="8" rx="2" fill="none" stroke="#ffd21f" stroke-width="2.5" stroke-dasharray="3 2"/>',
+desk:"The document is clipped to the same fixed checklist every time."},
+{n:"LLM",s:"ChatGroq",who:"ai",t:"GPT-OSS 120B writes the answer",ty:"AIMessage",ic:'<rect x="11" y="11" width="26" height="26" rx="5" fill="#5cd3ff"/><rect x="17" y="17" width="14" height="14" rx="2" fill="#0c0d11"/><path d="M15 6v5M24 6v5M33 6v5M15 37v5M24 37v5M33 37v5M6 15h5M6 24h5M6 33h5M37 15h5M37 24h5M37 33h5" stroke="#5cd3ff" stroke-width="2.5"/>',
+desk:"The expert reads it, decides what matters and writes the answer."},
+{n:"Parser",s:"StrOutputParser",who:"lc",t:"Keep only the text",ty:"str",ic:'<path d="M8 10h32l-12 14v12l-8 4V24z" fill="#a580ff"/><circle cx="24" cy="44" r="3" fill="#ffd21f"/>',
+desk:"Stamps and paperwork are removed; only the written answer is kept."},
+{n:"Output",s:"print()",who:"py",t:"The summary appears",ty:"printed text",ic:'<rect x="6" y="9" width="36" height="26" rx="3" fill="#1c1d26" stroke="#f4f4f6" stroke-width="2.5"/><path d="M12 17l5 4-5 4M20 26h9" stroke="#ffd21f" stroke-width="2.5" fill="none"/><path d="M18 40h12" stroke="#f4f4f6" stroke-width="2.5"/>',
+desk:"The customer gets a neat, structured summary."}
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let cur=-1,doc="tax",playing=false,timer=null,typer=null,badKey=false,noParse=false;
+
+const pipe=$("pipe"),packet=$("packet");
+pipe.insertAdjacentHTML("beforeend",ST.map((s,i)=>`<button class="st" id="st${i}" data-i="${i}"><span class="ic"><svg viewBox="0 0 48 48">${s.ic}</svg></span><b><i class="who" style="background:${W[s.who][1]}"></i>${s.n}</b><small>${esc(s.s)}</small></button>`).join(""));
+$("docs").innerHTML=Object.entries(DOCS).map(([k,d])=>`<button data-k="${k}" aria-pressed="${k===doc}">${d.name}</button>`).join("");
+$("flow").innerHTML='<span class="lbl">Data type:</span>'+ST.map((s,i)=>`<span class="ty" id="fl${i}">${esc(s.ty)}</span>${i<6?'<span class="arrow">→</span>':""}`).join("");
+
+function drawCode(){
+ const f=DOCS[doc].file;
+ $("code").innerHTML=CODE.map(([l,s,c],i)=>{
+  if(noParse&&l.startsWith("summary_chain ="))l="summary_chain = summary_prompt | llm";
+  if(noParse&&l==="print(summary)")l="print(summary)   # prints the whole AIMessage";
+  if(badKey&&l.startsWith("summary = "))l='summary = summary_chain.invoke({"pdf_text": document_text})';
+  return `<div class="${c?"c":""}" data-s="${s.join(",")}">${esc(l.replace("FILE",f))||" "}</div>`}).join("");
+ hlCode();
+}
+function hlCode(){document.querySelectorAll("#code div").forEach(d=>{const s=d.dataset.s.split(",").filter(Boolean).map(Number);d.classList.toggle("hl",s.includes(cur))})}
+
+function movePacket(i,bad){
+ const r=pipe.getBoundingClientRect(),ic=$("st"+i).querySelector(".ic").getBoundingClientRect();
+ packet.textContent=bad?"KeyError":ST[i].ty;
+ packet.classList.add("on");packet.classList.toggle("bad",!!bad);
+ const pw=packet.offsetWidth;
+ let x=ic.left-r.left+ic.width/2-pw/2;x=Math.max(0,Math.min(x,r.width-pw));
+ packet.style.transform=`translate(${x}px,${ic.top-r.top-34}px)`;
+}
+
+function typeOut(el,html,done){
+ clearInterval(typer);
+ if(RM){el.innerHTML=html;done&&done();return}
+ const parts=html.split(/(<[^>]+>)/);let out="",pi=0,ci=0;
+ el.classList.add("cur");
+ typer=setInterval(()=>{
+  for(let n=0;n<4;n++){
+   if(pi>=parts.length){clearInterval(typer);el.classList.remove("cur");done&&done();return}
+   const p=parts[pi];
+   if(p.startsWith("<")){out+=p;pi++;continue}
+   if(ci<p.length){out+=p[ci++]}else{pi++;ci=0}
+  }
+  el.innerHTML=out;
+ },18);
+}
+
+function view(i){
+ const d=DOCS[doc],s=ST[i],vb=$("vb");
+ $("vt").textContent=s.t;
+ $("vwho").textContent=W[s.who][0];$("vwho").style.color=W[s.who][1];
+ $("vdesk").textContent="Help desk: "+s.desk;
+ const inT=i?ST[i-1].ty:"—";
+ $("vio").innerHTML=`In <span class="ty">${esc(inT)}</span><span class="arrow">→</span> Out <span class="ty y">${esc(s.ty)}</span>`;
+ let h="";
+ if(i===0)h=`<div class="pdf"><i></i><i style="width:80%"></i><i></i><i style="width:60%"></i><i></i><i style="width:70%"></i><em>PDF</em></div><div class="path">documents/${esc(d.file)}</div><p class="note" style="text-align:center;margin:0">The AI can't open files. Python must get the text out first.</p>`;
+ if(i===1)h=`<div class="docs">${d.pages.map((p,k)=>`<div class="doc" style="animation-delay:${k*.25}s"><b>Document ${k+1}</b><p><span style="color:var(--mute)">page_content:</span> ${esc(p)}</p><span style="color:var(--mute)">metadata:</span> {"page": ${k}}</div>`).join("")}</div><div class="row"><div><span class="big">${d.pages.length}</span><small>page${d.pages.length>1?"s":""} → ${d.pages.length} Document${d.pages.length>1?"s":""}</small></div></div>`;
+ if(i===2)h=`<div class="strip">${esc(d.pages.join("\n"))}</div><div class="row"><div><span class="big" id="cnt">0</span><small>characters in document_text</small></div><div><span class="big" style="color:var(--pur2)">1</span><small>string</small></div></div>`;
+ if(i===3)h=`<div class="msg sys"><b>system</b>You are an expert document analyst. Use only the information in the document.</div><div class="msg hum"><b>human</b>Analyze this document: <span class="slot" id="slot">{document_text}</span><br>Provide: 1. Summary 2. Key points 3. Dates &amp; figures 4. Action 5. Risks</div>${badKey?`<div class="errbox">KeyError: Input to ChatPromptTemplate is missing variables {'document_text'}. Received: ['pdf_text']</div>`:""}`;
+ if(i===4)h=`<div class="chip"><div class="brain"><svg viewBox="0 0 48 48"><rect x="14" y="14" width="20" height="20" rx="3" fill="#0c0d11"/><path d="M20 24h8M24 20v8" stroke="#5cd3ff" stroke-width="2.5"/></svg></div><div><b>openai/gpt-oss-120b</b><div class="note">No temperature set, so ChatGroq uses its default (0.7)</div></div></div><div class="env" id="env"><span class="k">AIMessage</span>(<br>&nbsp;&nbsp;content=<span id="tk" style="color:var(--ink)"></span>,<br><span class="meta">&nbsp;&nbsp;response_metadata={'model_name': 'openai/gpt-oss-120b', 'token_usage': {...}},<br>&nbsp;&nbsp;id='run-…'</span><br>)</div>`;
+ if(i===5)h=noParse?`<p class="note" style="margin:0">Parser removed. The full AIMessage passes straight through.</p><div class="env"><span class="k">AIMessage</span>(content="**1. Summary** ...", response_metadata={...}, id='run-…')</div>`:`<div class="env" id="env2"><span class="k">AIMessage</span>(<br>&nbsp;&nbsp;content="**1. Summary** ${esc(d.sum[0][1].slice(0,40))}…",<br><span class="meta">&nbsp;&nbsp;response_metadata={...},<br>&nbsp;&nbsp;id='run-…'</span><br>)</div><div class="out">"**1. Summary** ${esc(d.sum[0][1].slice(0,40))}…" <span style="color:var(--pyt)">← str</span></div>`;
+ if(i===6)h=`<div class="term"><div class="bar"><i></i><i></i><i></i></div><pre id="term"></pre></div><p class="note" style="margin:0">Sample output. Real wording varies between runs.</p>`;
+ vb.innerHTML=h;
+ if(i===2){const el=$("cnt"),t=d.chars,t0=performance.now();const f=n=>{const p=Math.min(1,(n-t0)/700);el.textContent=Math.round(t*p).toLocaleString("en-IN");if(p<1)requestAnimationFrame(f)};RM?el.textContent=t.toLocaleString("en-IN"):requestAnimationFrame(f)}
+ if(i===3){const sl=$("slot");setTimeout(()=>{if(!sl.isConnected)return;if(badKey){sl.classList.add("bad");sl.textContent="{document_text} ← empty!"}else{sl.classList.add("fill");sl.textContent=d.pages[0].slice(0,70)+"…"}},RM?0:600)}
+ if(i===4){const w=("\"**1. Summary** "+d.sum[0][1]+" **2. Key points** …\"").split(" ");const tk=$("tk");let k=0;clearInterval(typer);if(RM){tk.textContent=w.join(" ")}else typer=setInterval(()=>{if(!tk.isConnected||k>=w.length){clearInterval(typer);return}tk.insertAdjacentHTML("beforeend",`<span class="tok">${esc(w[k++])}</span> `)},70)}
+ if(i===5&&!noParse)setTimeout(()=>{const e=$("env2");e&&e.classList.add("strip-meta")},RM?0:300);
+ if(i===6){const t=$("term");
+  if(noParse)typeOut(t,`<span class="h">AIMessage</span>(content='**1. Summary**\\n${esc(d.sum[0][1])}\\n\\n**2. Key points** ...', additional_kwargs={...}, response_metadata={'token_usage': {...}, 'model_name': 'openai/gpt-oss-120b', 'finish_reason': 'stop', ...}, id='run-…', usage_metadata={...})\n\n<span style="color:var(--red)"># Messy! Add StrOutputParser() or print(summary.content)</span>`);
+  else typeOut(t,`$ python summarizer.py\nLoaded ${d.pages.length} pages, ${d.chars.toLocaleString("en-IN")} characters\n\n`+d.sum.map((s,k)=>`<span class="h">**${k+1}. ${esc(s[0])}**</span>\n${esc(s[1])}`).join("\n\n"));
+ }
+}
+
+function go(i){
+ if(i<0||i>6)return;
+ cur=i;
+ const fail=badKey&&i>=3;
+ ST.forEach((_,k)=>{const el=$("st"+k);el.classList.toggle("done",k<i);el.classList.toggle("now",k===i&&!(badKey&&k===3));el.classList.toggle("err",badKey&&k===3&&i===3);el.classList.toggle("skip",noParse&&k===5);$("fl"+k).classList.toggle("lit",k<=i)});
+ $("fill").style.width=(i/6*100)+"%";
+ movePacket(i,fail);
+ view(i);hlCode();
+ if(fail&&i===3){stop();}
+}
+function stop(){playing=false;clearTimeout(timer);$("run").textContent="▶ Run the chain"}
+function play(){
+ if(playing){stop();return}
+ playing=true;$("run").textContent="❚❚ Pause";
+ if(cur>=6||cur<0||(badKey&&cur>=3))go(0);
+ const tick=()=>{if(!playing)return;
+  if(cur>=6||(badKey&&cur>=3)){stop();return}
+  let n=cur+1;go(n);timer=setTimeout(tick,n===4||n===6?3200:2200)};
+ timer=setTimeout(tick,RM?800:1800);
+}
+function reset(){stop();cur=-1;clearInterval(typer);
+ ST.forEach((_,k)=>{const el=$("st"+k);el.className="st"+(noParse&&k===5?" skip":"");$("fl"+k).classList.remove("lit")});
+ $("fill").style.width="0";packet.classList.remove("on");
+ $("vt").textContent="Ready when you are";$("vwho").textContent="";$("vio").innerHTML="";
+ $("vdesk").textContent="Help desk: a customer walks in with a document and asks, \"What's important in this?\"";
+ $("vb").innerHTML=`<div class="pdf"><i></i><i style="width:80%"></i><i></i><i style="width:60%"></i><i></i><i style="width:70%"></i><em>PDF</em></div><p style="text-align:center;margin:0;color:var(--mute)">Pick a document above, then press <b style="color:var(--pyt)">Run the chain</b>.</p>`;
+ hlCode();
+}
+
+$("run").onclick=play;
+$("next").onclick=()=>{stop();go(Math.min(cur+1,6))};
+$("prev").onclick=()=>{stop();go(Math.max(cur-1,0))};
+$("reset").onclick=reset;
+pipe.addEventListener("click",e=>{const b=e.target.closest(".st");if(b){stop();go(+b.dataset.i)}});
+$("docs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;doc=b.dataset.k;document.querySelectorAll("#docs button").forEach(x=>x.setAttribute("aria-pressed",x===b));drawCode();cur>=0?go(cur):reset()});
+const tog=(id,fn)=>$(id).onclick=()=>{const on=$(id).getAttribute("aria-pressed")!=="true";$(id).setAttribute("aria-pressed",on);fn(on);drawCode();reset()};
+tog("tKey",v=>badKey=v);tog("tParse",v=>noParse=v);
+$("copy").onclick=async()=>{const t=FULL;try{await navigator.clipboard.writeText(t);$("copy").textContent="Copied"}catch(e){$("copy").textContent="Copy blocked"}setTimeout(()=>$("copy").textContent="Copy code",1500)};
+const ro=new ResizeObserver(()=>{if(cur>=0)movePacket(cur,badKey&&cur>=3)});ro.observe(pipe);
+const R=document.documentElement;
+const setMode=m=>{R.dataset.mode=m;$("modeL").textContent=m==="light"?"Dark mode":"Light mode";try{localStorage.setItem("cf-mode",m)}catch(e){}};
+let m0=null;try{m0=localStorage.getItem("cf-mode")}catch(e){}
+setMode(m0||(R.dataset.theme==="light"?"light":"dark"));
+$("mode").onclick=()=>setMode(R.dataset.mode==="light"?"dark":"light");
+drawCode();reset();
+}
+</script>
+</body>
+</html>
