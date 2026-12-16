@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent loop, as a story</title>
+<meta name="claude:search" content="An animated, interactive story that explains the LangChain agent loop with tool binding. A customer asks a shopping assistant about a laptop's price, stock and member discount; the model asks for tools, Python code runs them and sends results back as messages, round by round, until the model answers. Learners play or step through scenes and switch questions to see out-of-stock, error and greeting paths. Dark grid background with purple and yellow accents, with a light mode.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c0d11;--panel:#15161d;--panel2:#1d1e28;--line:#2c2d3a;--ink:#f4f4f6;--mute:#a3a3b2;--grid:rgba(255,255,255,.035);--shadow:#fff;--pur:#7b3ff2;--pur2:#a580ff;--yel:#ffd21f;--yelt:#ffd21f;--cy:#5cd3ff;--red:#ff5d6c;--grn:#4fd6a0;--card:#f7f6fb;--cardink:#15141c;
+--sys:#a580ff;--hum:#ffd21f;--ai:#5cd3ff;--tool:#ff9f5a;--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+:root[data-mode=light]{color-scheme:light;--bg:#f6f5fb;--panel:#fff;--panel2:#f0eef8;--line:#dcd9e8;--ink:#15141c;--mute:#5d5b6e;--grid:rgba(60,40,120,.07);--shadow:#15141c;--yelt:#9a7200;--pur2:#6a2fe0;--cy:#0a86b8;--card:#fff;--grn:#0f8a5f;
+--sys:#6a2fe0;--hum:#b58a00;--ai:#0a86b8;--tool:#c85a12}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:56px 56px;color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow:hidden}
+.band{height:100%;padding:12px max(2vw,14px)}
+.wrap{height:100%;max-width:1600px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.ttl{display:flex;align-items:center;gap:12px;flex:none}
+.logo{display:inline-block;background:var(--pur);color:#fff;font-weight:800;padding:4px 12px;border-radius:4px 4px 12px 4px;font-size:14px}
+h1{font-size:clamp(20px,2vw,26px);line-height:1.1;margin:0;font-weight:800}
+button{font:inherit;cursor:pointer;border:0;border-radius:2px;min-height:44px;color:var(--ink)}
+button:focus-visible{outline:3px solid var(--pur2);outline-offset:3px}
+.mode{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);padding:0 14px;border-radius:22px}
+.mode svg{width:18px;height:18px}
+.chap{display:flex;gap:6px;overflow-x:auto;flex:1;scrollbar-width:thin}
+.chap button{flex:none;min-height:38px;background:var(--panel);border:1px solid var(--line);padding:0 10px;font-size:14px;color:var(--mute)}
+.chap button.seen{border-color:var(--pur)}
+.chap button.round{color:var(--ai)}
+.chap button[aria-current=step]{background:var(--pur);border-color:var(--pur);color:#fff}
+.stagewrap{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.scroll{flex:1;min-height:0;display:flex}
+svg#stage{display:block;width:100%;height:100%}
+.nomo *{animation:none!important}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 18px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.ctl .lbl{color:var(--mute);font-size:14px}
+.qs{display:flex;flex-wrap:wrap;gap:6px}
+.qs button{background:var(--panel);border:1px solid var(--line);padding:0 12px;font-size:13px;min-height:34px;border-radius:20px}
+.qs button[aria-pressed=true]{background:var(--yel);color:#111;border-color:var(--yel);font-weight:700}
+.prog{height:4px;background:var(--line)}
+.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--pur),var(--yel))}
+.cap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;padding:10px 18px;border-top:1px solid var(--line)}
+.cap h2{margin:0;font-size:clamp(18px,1.8vw,22px);line-height:1.2;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.act{font-size:13px;font-weight:700;color:var(--pur2);border:1px solid var(--pur2);border-radius:12px;padding:1px 9px}
+.term{font:600 13px var(--mono);color:var(--yelt);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:1px 9px}
+.cap p{margin:3px 0 0;color:var(--mute);max-width:95ch;font-size:15px}
+.cap p b{color:var(--ink)}
+.cap .note{font-size:13px;opacity:.8}
+.nav{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.go{background:var(--yel);color:#111;font-weight:700;padding:0 24px;box-shadow:5px 5px 0 var(--shadow);transition:transform .12s,box-shadow .12s}
+.go:active{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--shadow)}
+.gh{background:var(--panel2);border:1px solid var(--line);padding:0 16px}
+.gh:hover{border-color:var(--pur2)}
+.gh:disabled{opacity:.4;cursor:default}
+#play[aria-pressed=true]{border-color:var(--yel);color:var(--yelt)}
+@media(max-width:700px),(max-height:520px){body{overflow:auto}.band,.wrap{height:auto}.scroll{flex:none}svg#stage{height:auto;aspect-ratio:1000/560}}
+@media(max-width:700px){.cap{grid-template-columns:minmax(0,1fr)}.nav{justify-content:flex-start}}
+@media(max-width:1250px){.chap button{padding:0 7px;font-size:13px}.top{gap:8px 10px}}
+/* svg + foreignObject content */
+#stage text{font-family:"DM Sans",system-ui,sans-serif;fill:var(--ink)}
+#stage .mono{font-family:var(--mono)}
+#stage .mute{fill:var(--mute)}
+.fo{font:18px/1.35 "DM Sans",system-ui,sans-serif;color:var(--ink)}
+.bub{background:var(--card);color:var(--cardink);border-radius:18px;padding:14px 18px;font-weight:500;box-shadow:0 8px 0 rgba(0,0,0,.25)}
+.bub.ai{background:var(--panel2);color:var(--ink);border:2px solid var(--cy)}
+.bub.bad{border-color:var(--red)}
+.bub.ok{border-color:var(--grn)}
+.need{background:var(--panel2);border:2px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;font-size:17px;height:100%}
+.need i{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font:800 18px var(--mono);font-style:normal;color:#111}
+.need small{display:block;color:var(--mute);font-size:13px}
+.file{background:var(--card);color:var(--cardink);border-radius:8px;padding:10px 12px;font:13px/1.5 var(--mono);height:100%;box-shadow:0 5px 0 rgba(0,0,0,.2)}
+.file b{display:block;font:700 14px var(--mono);color:#7b3ff2;margin-bottom:4px}
+.file .hl{background:#fff1b8;border-radius:3px}
+.tool{background:var(--panel2);border:2px solid var(--tool);border-radius:12px;padding:10px 12px;height:100%;font:14px/1.4 var(--mono)}
+.tool b{display:block;color:var(--tool);font-size:15px}
+.tool span{color:var(--mute);font-family:"DM Sans",sans-serif;font-size:14px}
+.label{background:var(--card);color:var(--cardink);border-radius:10px;padding:8px 12px;font:13px/1.45 var(--mono);border-left:6px solid var(--tool);height:100%;box-shadow:0 5px 0 rgba(0,0,0,.2)}
+.label .k{color:#7b3ff2}
+.drawer{background:var(--panel2);border:2px dashed var(--line);border-radius:12px;padding:10px 14px;height:100%;font:14px var(--mono)}
+.drawer b{font-family:"DM Sans",sans-serif;font-size:16px}
+.drawer div{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.drawer em{font-style:normal;background:var(--panel);border:1px solid var(--tool);color:var(--ink);padding:2px 8px;border-radius:6px}
+.msgs{display:flex;flex-direction:column;gap:7px}
+.msgs h4{margin:0 0 2px;font-size:16px;display:flex;justify-content:space-between;color:var(--ink)}
+.msgs h4 span{color:var(--mute);font:500 14px var(--mono)}
+.m{border-radius:8px;padding:6px 10px;background:var(--panel2);border-left:5px solid var(--c);font-size:14px;line-height:1.35}
+.m b{display:block;font:700 12px var(--mono);color:var(--c)}
+.m.new{box-shadow:0 0 0 2px var(--c)}
+.m.err{--c:var(--red)!important}
+.m span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slip{background:var(--card);color:var(--cardink);border-radius:12px;padding:12px 16px;font:15px/1.5 var(--mono);height:100%;box-shadow:0 6px 0 rgba(0,0,0,.25);border-top:6px solid var(--ai)}
+.slip .t{font:700 13px "DM Sans",sans-serif;color:#0a86b8;letter-spacing:.02em}
+.slip .k{color:#7b3ff2}
+.slip.empty{border-top-color:var(--grn)}
+.run{background:var(--panel2);border:2px solid var(--tool);border-radius:12px;padding:12px 16px;height:100%;font:15px/1.5 var(--mono)}
+.run .t{font:700 13px "DM Sans",sans-serif;color:var(--tool)}
+.run .res{display:inline-block;margin-top:6px;background:var(--tool);color:#111;font-weight:700;padding:2px 10px;border-radius:6px}
+.run.err{border-color:var(--red)}
+.run.err .res{background:var(--red);color:#fff}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;height:100%}
+.col{background:var(--panel2);border-radius:14px;padding:16px 18px;border-top:6px solid var(--c)}
+.col h3{margin:0 0 8px;font-size:22px;color:var(--c)}
+.col li{margin:6px 0;font-size:17px}
+.col ul{margin:0;padding-left:20px}
+/* animation helpers */
+.a{animation:up .6s cubic-bezier(.2,.8,.3,1) both;animation-delay:var(--d,0s)}
+.f{animation:fade .6s both;animation-delay:var(--d,0s)}
+.p{animation:pop .5s cubic-bezier(.3,1.6,.5,1) both;animation-delay:var(--d,0s);transform-box:fill-box;transform-origin:center}
+.draw{stroke-dasharray:1000;stroke-dashoffset:1000;animation:draw 1s ease forwards;animation-delay:var(--d,0s)}
+.spin{animation:spin 4s linear infinite;transform-box:fill-box;transform-origin:center}
+.bob{animation:bob 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.glow{animation:glow 1.4s ease-in-out infinite;animation-delay:var(--d,0s)}
+.stamp{animation:stamp .5s cubic-bezier(.3,1.6,.5,1) both;animation-delay:var(--d,0s);transform-box:fill-box;transform-origin:center}
+@keyframes up{from{opacity:0;transform:translateY(20px)}}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{opacity:0;transform:scale(.2)}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes bob{50%{transform:translateY(-6px)}}
+@keyframes glow{50%{stroke-opacity:.25}}
+@keyframes stamp{from{opacity:0;transform:scale(2.2) rotate(-10deg)}to{transform:scale(1) rotate(-10deg)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}}
+</style>
+</head>
+<body>
+<section class="band">
+<div class="wrap">
+<div class="top">
+<div class="ttl"><span class="logo">Lesson 10</span><h1>The agent loop</h1></div>
+<nav class="chap" id="chap" aria-label="Story scenes"></nav>
+<button class="mode" id="mode" aria-label="Switch light or dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v3M12 20v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M1 12h3M20 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span id="modeL">Light mode</span></button>
+</div>
+
+<div class="stagewrap">
+<div class="ctl"><span class="lbl">Rohan asks</span><div class="qs" id="qs" role="group" aria-label="Pick a question"></div></div>
+<div class="prog"><i id="bar"></i></div>
+<div class="scroll"><svg id="stage" viewBox="0 0 1000 560" role="img" aria-labelledby="capT"></svg></div>
+<div class="cap">
+<div><h2><span class="act" id="capA"></span><span id="capT"></span><span class="term" id="capK"></span></h2><p id="capP"></p><p class="note">Sample shop data. Tool results match the lesson's CSV files; the model's wording and call order can vary between runs.</p></div>
+<div class="nav">
+<button class="gh" id="back">← Back</button>
+<button class="gh" id="replay">↻ Replay</button>
+<button class="gh" id="play" aria-pressed="false">▶ Play story</button>
+<button class="go" id="next">Next →</button>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ---------- story data ---------- */
+const QS=[
+{chip:"Dell Inspiron 15, Gold member",q:"What is the final price of the Dell Inspiron 15 for a Gold member, and is it in stock?",
+ needs:[["₹","Price of Dell Inspiron 15","from products1.csv","var(--tool)"],["#","Is it in stock?","from products1.csv","var(--ai)"],["%","Gold discount on that exact price","needs the price first","var(--sys)"]],
+ steps:[
+ {tool:"get_product_price",args:'product_name="Dell Inspiron 15"',res:"55000.0",file:"products1.csv",row:"Dell Inspiron 15 · price 55000 · stock 12"},
+ {tool:"check_stock",args:'product_name="Dell Inspiron 15"',res:"12",file:"products1.csv",row:"Dell Inspiron 15 · price 55000 · stock 12"},
+ {tool:"apply_discount",args:'price=55000.0, membership="Gold"',res:"49500.0",file:"discounts.csv",row:"Gold · 10% off"}],
+ final:"The Dell Inspiron 15 costs ₹49,500 for a Gold member (10% off ₹55,000), and 12 units are in stock."},
+{chip:"Is the Pixel 8a in stock?",q:"Is the Google Pixel 8a in stock?",
+ needs:[["#","Stock of Google Pixel 8a","from products1.csv","var(--ai)"]],
+ steps:[{tool:"check_stock",args:'product_name="Google Pixel 8a"',res:"0",file:"products1.csv",row:"Google Pixel 8a · stock 0"}],
+ final:"Sorry, the Google Pixel 8a is out of stock right now."},
+{chip:"How much is a laptop?",q:"How much is a laptop?",
+ needs:[["₹","Price of… which laptop?","'laptop' is a category, not a product","var(--tool)"]],
+ steps:[{tool:"get_product_price",args:'product_name="laptop"',err:"Error: Product not found. Ask for the exact product name.",file:"products1.csv",row:"no product called 'laptop'"}],
+ final:"Which laptop do you mean? Please tell me the exact product name, for example Dell Inspiron 15."},
+{chip:"Hi!",q:"Hi!",needs:[["…","Nothing to look up","just a greeting","var(--grn)"]],steps:[],
+ final:"Hello! How can I help you with our products today?"}
+];
+let qi=0,scene=0,token=0,timers=[];
+const seen=new Set();
+
+/* ---------- helpers ---------- */
+const fo=(x,y,w,h,html,cls="",d=0)=>`<foreignObject x="${x}" y="${y}" width="${w}" height="${h}" class="${cls}" style="--d:${d}s;overflow:visible"><div xmlns="http://www.w3.org/1999/xhtml" class="fo" style="height:100%">${html}</div></foreignObject>`;
+const T=(x,y,txt,o={})=>`<text x="${x}" y="${y}" font-size="${o.fs||20}" font-weight="${o.fw||500}" text-anchor="${o.a||"start"}" class="${o.cls||""}" style="--d:${o.d||0}s;${o.st||""}">${esc(txt)}</text>`;
+const later=(ms,fn)=>{const t=token;timers.push(setTimeout(()=>{if(t===token)fn()},RM?0:ms))};
+function typeInto(el,text,ms=20){if(!el)return;if(RM){el.textContent=text;return}const t0=token;let i=0;el.textContent="";const id=setInterval(()=>{if(t0!==token||i>=text.length){clearInterval(id);return}el.textContent+=text[i++]},ms);timers.push(id)}
+function tween(el,pts,dur,delay){const t0=token;const set=p=>{const u=1-p;el.setAttribute("cx",u*u*pts[0][0]+2*u*p*pts[1][0]+p*p*pts[2][0]);el.setAttribute("cy",u*u*pts[0][1]+2*u*p*pts[1][1]+p*p*pts[2][1])};if(RM){set(1);return}set(0);timers.push(setTimeout(()=>{const s=performance.now();const f=n=>{if(t0!==token)return;let p=Math.min(1,(n-s)/dur);p=p<.5?2*p*p:1-((-2*p+2)**2)/2;set(p);if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)},delay))}
+
+/* ---------- characters & icons ---------- */
+const rohan=(x,y,d=0,s=1)=>`<g class="a" style="--d:${d}s" transform="translate(${x},${y}) scale(${s})"><g class="bob"><ellipse cx="0" cy="118" rx="62" ry="10" fill="rgba(0,0,0,.25)"/><path d="M-52 118 C-52 50 52 50 52 118Z" fill="#2a7fd6"/><rect x="-6" y="62" width="12" height="40" rx="3" fill="#ffd21f"/><circle cx="0" cy="22" r="34" fill="#c98a5e"/><path d="M-35 14 C-34 -22 34 -24 35 10 C22 -4 -6 2 -35 14Z" fill="#1d1420"/><circle cx="-12" cy="26" r="4" fill="#1d1420"/><circle cx="12" cy="26" r="4" fill="#1d1420"/><path d="M-9 40 Q0 47 9 40" stroke="#7a3d26" stroke-width="3" fill="none" stroke-linecap="round"/></g>${T(0,152,"Rohan",{a:"middle",fs:20,fw:700})}</g>`;
+const robot=(x,y,d=0,s=1,label="AI model")=>`<g class="a" style="--d:${d}s" transform="translate(${x},${y}) scale(${s})"><g class="bob"><ellipse cx="0" cy="118" rx="58" ry="10" fill="rgba(0,0,0,.25)"/><line x1="0" y1="-22" x2="0" y2="-2" stroke="var(--cy)" stroke-width="5"/><circle cx="0" cy="-26" r="8" fill="var(--yel)"/><rect x="-50" y="-2" width="100" height="78" rx="22" fill="#2b2f45" stroke="var(--cy)" stroke-width="4"/><rect x="-36" y="14" width="72" height="40" rx="14" fill="#0c0d11"/><circle cx="-14" cy="34" r="7" fill="var(--cy)"/><circle cx="14" cy="34" r="7" fill="var(--cy)"/><path d="M-30 82 h60 l10 36 h-80z" fill="#2b2f45" stroke="var(--cy)" stroke-width="3"/></g>${label?T(0,152,label,{a:"middle",fs:20,fw:700}):""}</g>`;
+const term=(x,y,w,h,d=0)=>`<g class="a" style="--d:${d}s"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#101118" stroke="var(--tool)" stroke-width="3"/><circle cx="${x+18}" cy="${y+16}" r="5" fill="#ff5d6c"/><circle cx="${x+34}" cy="${y+16}" r="5" fill="#ffd21f"/><circle cx="${x+50}" cy="${y+16}" r="5" fill="#4fd6a0"/><text x="${x+18}" y="${y+50}" class="mono" font-size="16" style="fill:#ffd21f">&gt;_ main.py</text></g>`;
+const gear=(x,y,r,c,d=0,rev=false)=>`<g transform="translate(${x},${y})"><g class="spin" style="${rev?"animation-direction:reverse;":""}animation-delay:${d}s"><circle r="${r}" fill="none" stroke="${c}" stroke-width="${r/2.6}" stroke-dasharray="${r/2.2} ${r/3}"/></g></g>`;
+
+/* ---------- message list (the model's memory) ---------- */
+function history(upto,stepErr){
+ // returns array of messages after `upto` rounds (each tool round adds AI request + Tool result)
+ const Q=QS[qi],list=[{r:"SystemMessage",c:"var(--sys)",t:"Rules: never guess prices or stock…"},{r:"HumanMessage",c:"var(--hum)",t:Q.q}];
+ for(let i=0;i<upto&&i<Q.steps.length;i++){const s=Q.steps[i];list.push({r:"AIMessage · tool call",c:"var(--ai)",t:`${s.tool}(${s.args})`});list.push({r:"ToolMessage",c:"var(--tool)",t:s.err||s.res,err:!!s.err})}
+ if(upto>Q.steps.length)list.push({r:"AIMessage · final answer",c:"var(--grn)",t:Q.final});
+ return list;
+}
+const msgPanel=(list,newFrom,title="messages")=>`<div class="msgs"><h4>${title}<span>${list.length} messages</span></h4>${list.map((m,i)=>`<div class="m ${i>=newFrom?"new a":""} ${m.err?"err":""}" style="--c:${m.c};--d:${i>=newFrom?(1.2+(i-newFrom)*1.6):0}s"><b>${esc(m.r)}</b><span>${esc(m.t)}</span></div>`).join("")}</div>`;
+
+/* ---------- loop wheel ---------- */
+function wheel(cx,cy,R,active,label){
+ const nodes=[["The model decides",cx,cy-R,"var(--ai)"],["Your code runs it",cx+R*.92,cy+R*.6,"var(--tool)"],["Result goes back",cx-R*.92,cy+R*.6,"var(--sys)"]];
+ let s=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="var(--line)" stroke-width="10"/>`;
+ s+=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="var(--pur)" stroke-width="10" stroke-dasharray="${2*Math.PI*R}" stroke-dashoffset="${2*Math.PI*R}" class="draw" style="--d:.3s;animation-duration:${RM?0.01:5}s" transform="rotate(-90 ${cx} ${cy})"/>`;
+ nodes.forEach(([l,x,y,c],i)=>{const on=active.includes(i);s+=`<g class="p" style="--d:${.2+i*.15}s"><circle cx="${x}" cy="${y}" r="34" fill="var(--panel)" stroke="${c}" stroke-width="${on?6:3}" ${on?`class="glow"`:""}/>${["<path d='M-12 -4h24v14h-24z M-6 -12v8 M6 -12v8' stroke='"+c+"' stroke-width='3' fill='none'/>","<path d='M-12 -10h24v20h-24z M-7 -2l4 3-4 3 M0 5h7' stroke='"+c+"' stroke-width='3' fill='none'/>","<path d='M10 -8a12 12 0 1 0 2 10 M12 -14v8h-8' stroke='"+c+"' stroke-width='3' fill='none'/>"][i].replace(/<path/,`<path transform="translate(${x},${y})"`)}</g>`;
+  s+=T(x,y+(i?60:-46),l,{a:"middle",fs:16,fw:700,cls:"a",d:.4+i*.15,st:on?`fill:${c}`:""})});
+ s+=T(cx,cy+8,label,{a:"middle",fs:20,fw:800,cls:"p",d:.2});
+ return s;
+}
+
+/* ---------- scenes ---------- */
+function buildScenes(){
+ const Q=QS[qi],S=[];
+ S.push({n:"Rohan asks",act:"Act 1",t:"Rohan needs three answers",k:"",p:"Rohan is shopping online and types one question. To answer it, the assistant needs facts that live only in your CSV files, and the last fact depends on the first. A single model call can't do this.",
+ r(){let s=rohan(150,250,0)+fo(40,40,420,130,`<div class="bub">${esc(Q.q)}</div>`,"a",.3)+robot(820,250,1,1,"AI model");
+  Q.needs.forEach(([ic,a,b,c],i)=>{s+=fo(330,170+i*92,360,76,`<div class="need" style="border-color:${c}"><i style="background:${c}">${esc(ic)}</i><div>${esc(a)}<small>${esc(b)}</small></div></div>`,"a",1.4+i*.35)});
+  s+=fo(620,80,340,110,`<div class="bub ai bad">I don't have your product file. I could only <b>guess</b>…</div>`,"a",2.6);
+  s+=`<g class="stamp" style="--d:3.3s"><rect x="745" y="166" width="150" height="40" rx="6" fill="none" stroke="var(--red)" stroke-width="4"/>${T(820,194,"NO DATA",{a:"middle",fs:22,fw:800,st:"fill:var(--red)"})}</g>`;
+  return s}});
+ S.push({n:"The toolbox",act:"Act 1",t:"You build tools and hand the model their labels",k:"bind_tools()",p:"Your code loads the CSV files and creates three tools. <b>bind_tools()</b> sends the model only each tool's label: its name, description and arguments. The real functions stay in your drawer, <b>tool_dict</b>, and only your code can open it.",
+ r(){let s=fo(0,30,300,150,`<div class="file"><b>products1.csv</b>product_name · price · stock<br><span class="hl">Dell Inspiron 15 · 55000 · 12</span><br>Google Pixel 8a · … · 0<br>…25 products</div>`,"a",0)+fo(0,200,300,110,`<div class="file"><b>discounts.csv</b>membership · discount<br><span class="hl">Gold · 10</span><br>…</div>`,"a",.2);
+  const tools=[["get_product_price","product_name","Price of one product"],["check_stock","product_name","Units in stock"],["apply_discount","price, membership","Price after member discount"]];
+  tools.forEach(([n,a,dsc],i)=>{const y=40+i*110;s+=fo(320,y,260,92,`<div class="tool"><b>${n}()</b>${a}<br><span>${dsc}</span></div>`,"a",.6+i*.25)+gear(560,y+20,13,"var(--tool)",0,i%2)});
+  s+=`<path class="draw" style="--d:1.6s" d="M600 190 C650 190 650 190 690 190" stroke="var(--yel)" stroke-width="5" fill="none" marker-end="url(#ar)"/>`+T(645,175,"bind_tools()",{a:"middle",fs:16,cls:"mono a",d:1.6,st:"fill:var(--yelt)"});
+  tools.forEach(([n,a,dsc],i)=>{s+=fo(705,30+i*96,310,84,`<div class="label"><span class="k">name</span> ${n}<br><span class="k">description</span> ${dsc}<br><span class="k">args</span> ${a}</div>`,"a",2+i*.3)});
+  s+=T(860,335,"What the model sees: labels only",{a:"middle",fs:16,fw:700,cls:"a",d:3,st:"fill:var(--ai)"});
+  s+=fo(320,380,695,96,`<div class="drawer"><b>tool_dict</b>, your locked drawer: name → real tool. Only these can run.<div><em>"get_product_price"</em><em>"check_stock"</em><em>"apply_discount"</em></div></div>`,"a",3.3);
+  return s}});
+ S.push({n:"The rules",act:"Act 1",t:"The conversation starts with rules and a question",k:"messages",p:"Your code starts a list called <b>messages</b>: the rules, then Rohan's question. This list is the model's only memory. It can't see your variables, your files or anything you print.",
+ r(){let s=term(40,60,300,200,0)+T(60,160,"messages = [",{fs:17,cls:"mono a",d:.4,st:"fill:#f4f4f6"})+T(80,188,"SystemMessage(...),",{fs:15,cls:"mono a",d:.7,st:"fill:#a580ff"})+T(80,212,"HumanMessage(question)",{fs:15,cls:"mono a",d:1,st:"fill:#ffd21f"})+T(60,234,"]",{fs:17,cls:"mono a",d:1.1,st:"fill:#f4f4f6"});
+  s+=fo(380,40,300,330,`<div class="bub" style="font-size:15px;line-height:1.45"><b style="color:#7b3ff2">The rules</b><br>• Never guess prices or stock<br>• Get the price first, pass that exact number to apply_discount<br>• Don't do discount maths yourself<br>• If stock is 0, say out of stock<br>• If a tool returns an error, don't invent a result</div>`,"a",1.2);
+  s+=fo(720,40,260,400,msgPanel(history(0),0),"a",1.8);
+  s+=fo(40,300,300,120,`<div class="bub ai" style="font-size:16px">The model reads <b>only</b> this list, every single time it's called.</div>`,"a",2.6);
+  return s}});
+ const n=Q.steps.length;
+ for(let i=0;i<=n;i++){
+  const st=Q.steps[i],last=i===n;
+  S.push({n:`Round ${i+1}`,round:1,act:"Act 2",t:last?`Round ${i+1}: no tool call, so the loop stops`:`Round ${i+1}: the model asks for ${st.tool}`,k:last?"tool_calls == []":"ToolMessage",
+  p:last?(n&&Q.steps.some(s=>s.err)?"The model read the error in the messages list. Its reply asks Rohan a question instead of calling a tool, so the loop stops and that question becomes the answer.":n?"The model now has every fact it needs in the messages list. Its reply has no tool call, so your loop takes that as \"done\" and returns the text as the final answer.":"A greeting needs no data. The model's very first reply has no tool call, so the loop ends straight away.")
+   :st.err?`'laptop' isn't a product name, so the tool raises an error. Your <b>except</b> block turns it into text and sends it back. The model reads it and will ask Rohan a follow-up instead of guessing.`
+   :`The model only <b>asks</b>: it sends a request slip with a name, arguments and an id. Your loop finds <b>${st.tool}</b> in tool_dict, runs it, and appends the result as a <b>ToolMessage</b> with the same id.`+(st.tool==="apply_discount"?" Notice it passes 55000.0, the exact price from round 1.":""),
+  r(){let s=wheel(175,300,120,last?[0]:[0,1,2],`Round ${i+1}`)+T(175,490,`max 10 rounds`,{a:"middle",fs:15,cls:"mute a",d:.5});
+   if(last){
+    s+=fo(380,40,330,110,`<div class="slip empty"><div class="t">AIMESSAGE</div><span class="k">tool_calls</span> = [ ]<br><span style="color:#0f8a5f;font-family:DM Sans;font-weight:700">Empty, so the loop returns the answer</span></div>`,"a",.8);
+    s+=`<path class="draw" style="--d:1.8s" d="M545 160 C545 220 545 240 545 290" stroke="var(--grn)" stroke-width="5" fill="none" marker-end="url(#arg)"/>`;
+    s+=fo(380,300,330,170,`<div class="bub ai ok" style="font-size:17px"><span id="fin"></span></div>`,"a",2.2);
+   }else{
+    s+=fo(380,30,330,130,`<div class="slip"><div class="t">AIMESSAGE · TOOL CALL (the request)</div><span class="k">name</span> ${esc(st.tool)}<br><span class="k">args</span> ${esc(st.args)}<br><span class="k">id</span> call_${["8f2a","3c91","b7e4"][i]}…</div>`,"a",.8);
+    s+=`<path class="draw" style="--d:2s" d="M545 170 L545 200" stroke="var(--yel)" stroke-width="5" fill="none" marker-end="url(#ar)"/>`;
+    s+=fo(380,212,330,150,`<div class="run ${st.err?"err":""}"><div class="t">YOUR CODE RUNS IT</div>tool_dict["${esc(st.tool)}"]<br><span style="font-family:DM Sans;color:var(--mute);font-size:14px">reads ${esc(st.file)}: ${esc(st.row)}</span><br><span class="res">${esc(st.err?"ValueError → caught":"→ "+st.res)}</span></div>`,"a",2.4);
+    s+=`<path class="draw" style="--d:3.4s" d="M545 372 L545 402" stroke="var(--yel)" stroke-width="5" fill="none" marker-end="url(#ar)"/>`;
+    s+=fo(380,412,330,100,`<div class="slip" style="border-top-color:${st.err?"var(--red)":"var(--tool)"}"><div class="t" style="color:${st.err?"#d63a4a":"#c85a12"}">TOOLMESSAGE (the result)</div>${esc(st.err||st.res)}</div>`,"a",3.8);
+   }
+   const before=history(i).length;
+   s+=fo(740,30,245,500,msgPanel(history(i+1),before),"",0);
+   return s},
+  after(){if(last)later(2600,()=>typeInto($("fin"),Q.final))}});
+ }
+ S.push({n:"The answer",act:"Act 3",t:n===0?"A quick hello":Q.steps.some(s=>s.err)?"Rohan gets a helpful follow-up":"Rohan gets the right answer",k:"",p:`Rohan sees one tidy reply. Behind it: <b>${n+1} round${n?"s":""}</b>, <b>${n} tool call${n===1?"":"s"}</b> and <b>${history(n+1).length} messages</b>. `+(n===0?"No data was needed, so the model answered straight away.":Q.steps.some(s=>s.err)?"The model didn't invent a price: it read the error and asked a follow-up.":"Every number came from a tool, not from the model's memory."),
+ r(){let s=rohan(160,250,0)+robot(840,250,.2,1,"AI model");
+  s+=fo(300,60,400,170,`<div class="bub ai ok" style="font-size:19px">${esc(Q.final)}</div>`,"a",.6);
+  const stats=[[n+1,"rounds"],[n,"tool calls"],[history(n+1).length,"messages"]];
+  stats.forEach(([v,l],i)=>{const x=330+i*125;s+=`<g class="p" style="--d:${1.4+i*.25}s"><rect x="${x}" y="300" width="110" height="100" rx="14" fill="var(--panel2)" stroke="var(--line)"/>${T(x+55,355,String(v),{a:"middle",fs:40,fw:800,st:"fill:var(--yelt)"})}${T(x+55,385,l,{a:"middle",fs:15,cls:"mute"})}</g>`});
+  if(!Q.steps.some(s=>s.err)&&n)s+=`<g class="stamp" style="--d:2.4s"><circle cx="160" cy="215" r="26" fill="var(--grn)"/><path d="M148 215l8 8 16-16" stroke="#fff" stroke-width="5" fill="none"/></g>`;
+  return s}});
+ S.push({n:"Big picture",act:"Recap",t:"Who does what",k:"",p:"The model <b>decides</b>; your code <b>runs</b>. The loop repeats until a reply has no tool call, and the 10-round limit is the safety exit if the model never stops asking.",
+ r(){let s=fo(30,30,940,220,`<div class="cols"><div class="col a" style="--c:var(--ai)"><h3>The model</h3><ul><li>Reads the question and tool labels</li><li>Decides which tool, with which arguments</li><li>Reads results and writes the answer</li><li><b>Never</b> runs your Python</li></ul></div><div class="col a" style="--c:var(--tool);--d:.3s"><h3>Your Python code</h3><ul><li>Loads data and defines the tools</li><li>Looks up the tool in tool_dict and runs it</li><li>Sends each result back as a ToolMessage</li><li>Stops the loop</li></ul></div></div>`,"",0);
+  const rules=[["No tool call","= done","var(--grn)"],["Every result","goes back in messages","var(--sys)"],["Max 10 rounds","= safety exit","var(--red)"]];
+  rules.forEach(([a,b,c],i)=>{const x=30+i*320;s+=`<g class="a" style="--d:${1+i*.3}s"><rect x="${x}" y="280" width="300" height="110" rx="14" fill="var(--panel2)" stroke="${c}" stroke-width="3"/>${T(x+150,325,a,{a:"middle",fs:24,fw:800,st:`fill:${c}`})}${T(x+150,360,b,{a:"middle",fs:17,cls:"mute"})}</g>`});
+  return s}});
+ return S;
+}
+let SC=buildScenes();
+
+const defs=`<defs><marker id="ar" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--yel)"/></marker><marker id="arg" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--grn)"/></marker></defs>`;
+
+function drawChap(){$("chap").innerHTML=SC.map((s,i)=>`<button data-i="${i}" class="${s.round?"round":""}">${s.n}</button>`).join("")}
+$("qs").innerHTML=QS.map((q,i)=>`<button data-i="${i}" aria-pressed="${i===qi}">${esc(q.chip)}</button>`).join("");
+
+function show(i){
+ scene=Math.max(0,Math.min(SC.length-1,i));token++;timers.forEach(t=>{clearTimeout(t);clearInterval(t)});timers=[];
+ const s=SC[scene];seen.add(scene);
+ const st=$("stage");
+ st.innerHTML=defs+`<g id="scn">${s.r()}</g>`;
+ st.classList.add("nomo");const bb=$("scn").getBBox();st.classList.remove("nomo");
+ let pad=26,x=bb.x-pad,y=bb.y-pad,w=bb.width+pad*2,hh=bb.height+pad*2;
+ const box=st.getBoundingClientRect(),ar=box.width/Math.max(1,box.height);
+ if(w<760){x-=(760-w)/2;w=760}if(hh<420){y-=(420-hh)/2;hh=420}
+ if(w/hh<ar){const nw=hh*ar;x-=(nw-w)/2;w=nw}else{const nh=w/ar;y-=(nh-hh)/2;hh=nh}
+ st.setAttribute("viewBox",`${x} ${y} ${w} ${hh}`);
+ s.after&&s.after();
+ $("capA").textContent=s.act;$("capT").textContent=s.t;$("capK").textContent=s.k;$("capK").style.display=s.k?"":"none";$("capP").innerHTML=s.p;
+ document.querySelectorAll("#chap button").forEach((b,j)=>{b.removeAttribute("aria-current");if(j===scene)b.setAttribute("aria-current","step");b.classList.toggle("seen",seen.has(j))});
+ $("chap").children[scene]?.scrollIntoView({block:"nearest",inline:"nearest"});
+ $("back").disabled=scene===0;$("next").textContent=scene===SC.length-1?"↺ Start again":"Next →";
+}
+
+/* play / step */
+let playing=false,pt=null,pa=null;
+const dur=()=>SC[scene].round?9000:(scene===1?9500:7500);
+function bar(ms){const b=$("bar");cancelAnimationFrame(pa);if(!playing){b.style.width="0";return}const s=performance.now();const f=n=>{if(!playing)return;b.style.width=Math.min(100,(n-s)/ms*100)+"%";if(n-s<ms)pa=requestAnimationFrame(f)};pa=requestAnimationFrame(f)}
+function sched(){clearTimeout(pt);if(!playing)return;const ms=dur();bar(ms);pt=setTimeout(()=>{if(scene>=SC.length-1){stopPlay();return}show(scene+1);sched()},ms)}
+function stopPlay(){playing=false;clearTimeout(pt);$("play").setAttribute("aria-pressed","false");$("play").textContent="▶ Play story";bar(0)}
+$("play").onclick=()=>{if(playing){stopPlay();return}playing=true;$("play").setAttribute("aria-pressed","true");$("play").textContent="❚❚ Pause";show(scene===SC.length-1?0:scene);sched()};
+const manual=fn=>()=>{stopPlay();fn()};
+$("next").onclick=manual(()=>show(scene===SC.length-1?0:scene+1));
+$("back").onclick=manual(()=>show(scene-1));
+$("replay").onclick=()=>{show(scene);if(playing)sched()};
+$("chap").onclick=e=>{const b=e.target.closest("button");if(b){stopPlay();show(+b.dataset.i)}};
+$("qs").onclick=e=>{const b=e.target.closest("button");if(!b)return;stopPlay();qi=+b.dataset.i;document.querySelectorAll("#qs button").forEach(x=>x.setAttribute("aria-pressed",x===b));SC=buildScenes();seen.clear();drawChap();show(0)};
+document.addEventListener("keydown",e=>{if(e.key===" "){e.preventDefault();$("play").click()}if(e.key==="ArrowRight")$("next").click();if(e.key==="ArrowLeft"&&scene>0)$("back").click()});
+const R=document.documentElement;
+const setMode=m=>{R.dataset.mode=m;$("modeL").textContent=m==="light"?"Dark mode":"Light mode";try{localStorage.setItem("cf-mode",m)}catch(e){}};
+let m0=null;try{m0=localStorage.getItem("cf-mode")}catch(e){}
+setMode(m0||(R.dataset.theme==="light"?"light":"dark"));
+$("mode").onclick=()=>setMode(R.dataset.mode==="light"?"dark":"light");
+drawChap();show(0);
+let rz;addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(()=>show(scene),200)});
+}
+</script>
+</body>
+</html>
